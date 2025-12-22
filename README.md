@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Estudia Frontend - Study Knowledge Vault
+
+A premium Next.js frontend for managing and annotating PDF documents.
+
+## Features
+- **Authentication**: Secure login/register flow.
+- **Documents**: Manage PDFs, grid/list views, filtering.
+- **PDF Workspace**: Advanced PDF viewer with zoom, rotation, and navigation.
+- **Annotations**: Highlight text (Shift+Drag), create notes, flashcards.
+- **Search**: Global search across documents and annotations.
+- **Sharing**: View shared annotations.
 
 ## Getting Started
 
-First, run the development server:
+1. **Install Dependencies**:
+   ```bash
+   npm install
+   ```
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+2. **Environment Setup**:
+   Copy `env.example` to `.env.local` (if not already created) and configure:
+   ```bash
+   cp env.example .env.local
+   ```
+   Set `NEXT_PUBLIC_API_BASE_URL` to your backend URL (default: `http://localhost:3000`).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. **Run Development Server**:
+   ```bash
+   npm run dev
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Development Notes
+- **PDF Worker**: Configured globally in `components/pdf-viewer.tsx` using unpkg.
+- **UI Components**: Built with shadcn/ui.
+- **Icons**: Lucide React.
+- **State**: Zustand (Auth) + React Query (Data).
