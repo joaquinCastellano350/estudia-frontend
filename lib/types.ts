@@ -17,7 +17,7 @@ export interface Document {
   folderId?: string;
   mimeType: string;
   sizeBytes: number;
-  visibility: "PRIVATE" | "PUBLIC" | "SHARED";
+  visibility: "PRIVATE" | "PUBLIC" | "PUBLIC_LINK";
   created_at: string;
 }
 
@@ -41,8 +41,8 @@ export interface Annotation {
   documentId: string;
   title?: string;
   content?: string;
-  kind: "highlight" | "note" | "flashcard"; // expanded based on "Study Knowledge Vault" context
-  visibility: "private" | "public" | "shared";
+  kind: "HIGHLIGHT" | "NOTE" | "FLASHCARD"; // expanded based on "Study Knowledge Vault" context
+  visibility: "PRIVATE" | "PUBLIC" | "PUBLIC_LINK";
   tags: string[];
   created_at: string;
   reference_annotation?: Reference[];
