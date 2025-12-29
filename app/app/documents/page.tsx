@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { Document } from "@/lib/types";
@@ -30,17 +30,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 import { UploadDocumentModal } from "@/components/upload-document-modal";
 import { UpdateDocumentModal } from "@/components/update-document-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function DocumentsPage() {
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -49,6 +53,12 @@ export default function DocumentsPage() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<Document | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingDocument, setDeletingDocument] = useState<Document | null>(
+    null
+  );
+
+  const queryClient = useQueryClient();
 
   const { data: documents, isLoading } = useQuery<Document[]>({
     queryKey: ["documents"],
@@ -68,6 +78,27 @@ export default function DocumentsPage() {
     setEditingDocument(doc);
     setIsUpdateModalOpen(true);
   };
+
+  const handleDelete = (doc: Document) => {
+    setDeletingDocument(doc);
+    setIsDeleteModalOpen(true);
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: async (documentId: Document["id"]) => {
+      await api.delete(`/documents/${documentId}`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      setIsDeleteModalOpen(false);
+      setDeletingDocument(null);
+    },
+    onError: () => {
+      // Keep UX simple; just close the dialog on error.
+      setIsDeleteModalOpen(false);
+      setDeletingDocument(null);
+    },
+  });
 
   const filteredDocs = documents
     ?.filter((doc) => doc.name.toLowerCase().includes(search.toLowerCase()))
@@ -164,13 +195,23 @@ export default function DocumentsPage() {
         view === "grid" ? (
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 pb-8">
             {filteredDocs.map((doc) => (
-              <DocumentCard key={doc.id} doc={doc} onEdit={() => handleEdit(doc)} />
+              <DocumentCard
+                key={doc.id}
+                doc={doc}
+                onEdit={() => handleEdit(doc)}
+                onDelete={() => handleDelete(doc)}
+              />
             ))}
           </div>
         ) : (
           <div className="space-y-2 pb-8">
             {filteredDocs.map((doc) => (
-              <DocumentListItem key={doc.id} doc={doc} onEdit={() => handleEdit(doc)} />
+              <DocumentListItem
+                key={doc.id}
+                doc={doc}
+                onEdit={() => handleEdit(doc)}
+                onDelete={() => handleDelete(doc)}
+              />
             ))}
           </div>
         )
@@ -203,14 +244,63 @@ export default function DocumentsPage() {
         onOpenChange={setIsUpdateModalOpen}
         document={editingDocument}
       />
+
+      <AlertDialog
+        open={isDeleteModalOpen}
+        onOpenChange={(open) => {
+          setIsDeleteModalOpen(open);
+          if (!open) setDeletingDocument(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete{" "}
+              <span className="font-medium text-zinc-900 dark:text-zinc-50">
+                {deletingDocument?.name || "this document"}
+              </span>
+              . This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700"
+              disabled={!deletingDocument || deleteMutation.isPending}
+              onClick={(e) => {
+                // Prevent the dialog from closing immediately; close on mutation callbacks.
+                e.preventDefault();
+                if (!deletingDocument) return;
+                deleteMutation.mutate(deletingDocument.id);
+              }}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function DocumentCard({ doc, onEdit }: { doc: Document; onEdit: () => void }) {
+function DocumentCard({
+  doc,
+  onEdit,
+  onDelete,
+}: {
+  doc: Document;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   return (
     <Card className="group hover:shadow-lg transition-all duration-300 border-zinc-200 dark:border-zinc-800 overflow-hidden h-full flex flex-col relative">
-      <Link href={`/app/documents/${doc.id}`} className="absolute inset-0 z-0" />
+      <Link
+        href={`/app/documents/${doc.id}`}
+        className="absolute inset-0 z-0"
+      />
       <div className="aspect-[3/4] bg-zinc-100 dark:bg-zinc-900 relative flex items-center justify-center group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 transition-colors z-10 pointer-events-none">
         {/* Placeholder for PDF thumbnail */}
         <FileText className="h-16 w-16 text-zinc-300 group-hover:scale-110 transition-transform duration-300" />
@@ -232,14 +322,23 @@ function DocumentCard({ doc, onEdit }: { doc: Document; onEdit: () => void }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onEdit();
-            }}>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEdit();
+              }}
+            >
               Edit Details
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-red-600 dark:text-red-400">
+            <DropdownMenuItem
+              className="text-red-600 dark:text-red-400"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDelete();
+              }}
+            >
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -279,9 +378,11 @@ function DocumentCard({ doc, onEdit }: { doc: Document; onEdit: () => void }) {
 function DocumentListItem({
   doc,
   onEdit,
+  onDelete,
 }: {
   doc: Document;
   onEdit: () => void;
+  onDelete: () => void;
 }) {
   return (
     <div className="relative group">
@@ -335,7 +436,14 @@ function DocumentListItem({
                 >
                   Edit Details
                 </DropdownMenuItem>
-                <DropdownMenuItem className="text-red-600 dark:text-red-400">
+                <DropdownMenuItem
+                  className="text-red-600 dark:text-red-400"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onDelete();
+                  }}
+                >
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -346,4 +454,3 @@ function DocumentListItem({
     </div>
   );
 }
-
